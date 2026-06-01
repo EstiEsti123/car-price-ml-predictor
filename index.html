@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>מחשבון חיזוי מחיר רכב</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            width: 350px;
+            text-align: center;
+        }
+        h2 { color: #1a73e8; margin-bottom: 1rem; }
+        input {
+            width: 100%;
+            padding: 12px;
+            margin: 8px 0;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+        .btn-predict {
+            width: 100%;
+            padding: 12px;
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+        .btn-clear {
+            width: 100%;
+            padding: 10px;
+            background-color: transparent;
+            color: #5f6368;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-top: 8px;
+        }
+        .btn-predict:hover { background-color: #1557b0; }
+        .btn-clear:hover { background-color: #f8f9fa; }
+        #result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            min-height: 24px;
+        }
+        .success { background-color: #e6f4ea; color: #188038; }
+        .error { background-color: #fce8e6; color: #d93025; }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <h2>כמה הרכב שווה? 🚗</h2>
+    <input type="number" id="year" placeholder="שנת ייצור (למשל 2018)">
+<input type="number" id="price" placeholder="מחיר מקורי בשקלים (למשל 85000)">
+    <input type="number" id="kms" placeholder="קילומטראז' (למשל 25000)">
+
+    <button class="btn-predict" onclick="predictPrice()">חשב מחיר מוערך</button>
+    <button class="btn-clear" onclick="clearFields()">נקה הכל</button>
+
+    <div id="result"></div>
+    <div id="accuracy-display" style="color: #7f8c8d; font-size: 0.85em; text-align: center; margin-top: 8px;"></div>
+    <div id="impact-display" style="color: #2c3e50; font-size: 0.85em; text-align: center; margin-top: 15px;"></div>
+</div>
+
+<script>
+    function clearFields() {
+        document.getElementById('year').value = '';
+        document.getElementById('price').value = '';
+        document.getElementById('kms').value = '';
+        const resultDiv = document.getElementById('result');
+        resultDiv.innerText = '';
+        resultDiv.className = '';
+        // איפוס גם של שדה הדיוק
+        const accuracyDiv = document.getElementById('accuracy-display');
+        if(accuracyDiv) accuracyDiv.innerText = '';
+    }
+
+    async function predictPrice() {
+        const year = document.getElementById('year').value;
+        const price = document.getElementById('price').value;
+        const kms = document.getElementById('kms').value;
+        const resultDiv = document.getElementById('result');
+        const accuracyDiv = document.getElementById('accuracy-display'); // שדה הדיוק
+
+        if(!year || !price || !kms) {
+            alert("נא למלא את כל השדות");
+            return;
+        }
+
+        resultDiv.innerText = "מחשב נתונים...";
+        resultDiv.className = '';
+
+        try {
+            const response = await fetch('http://127.0.0.1:8000/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    Year: parseInt(year),
+                    Present_Price: parseFloat(price)/10000,
+                    Kms_Driven: parseInt(kms),
+                    Owner: 0, Fuel_Type_Diesel: 0, Fuel_Type_Petrol: 1,
+                    Seller_Type_Individual: 0, Transmission_Manual: 0
+                })
+            });
+
+            const data = await response.json();
+
+            // הצגת התוצאות מהשרת
+            resultDiv.className = 'success';
+            resultDiv.innerText = "המחיר המוערך: " + data.prediction *10000+ "  ₪";
+document.getElementById('accuracy-display').innerText = "רמת דיוק המודל: " + data.accuracy + "%";
+            // הצגת הדיוק (האתגר למתקדמות!)
+            if(accuracyDiv) {
+                accuracyDiv.innerText = "רמת דיוק המודל: " + data.accuracy + "%";
+            }
+const impactDiv = document.getElementById('impact-display');
+                      if(impactDiv && data.top_impact) {
+    impactDiv.innerText = "הגורם העיקרי המשפיע על המחיר: " + data.top_impact.join(" ");
+}
+
+        } catch (error) {
+            resultDiv.className = 'error';
+            resultDiv.innerText = "שגיאה בחיבור לשרת (main.py רץ?)";
+        }
+    }
+</script>
+
+</body>
+</html>
